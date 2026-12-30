@@ -77,6 +77,31 @@ class CliTests(unittest.TestCase):
         )
         self.assertIn("Run:\n  python -m pytest tests/test_cli.py", out)
 
+    def test_explicit_paths_with_spaces_and_unicode_are_preserved(self):
+        root = self.make_repo(
+            {
+                "mi carpeta/app.py": "VALUE = 2\n",
+                "notas/guía.md": "# guía\n",
+            }
+        )
+        code, out, err = self.run_cli(
+            ["mi carpeta/app.py", "notas/guía.md"], root
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertIn("  mi carpeta/app.py", out)
+        self.assertIn("  notas/guía.md", out)
+
+    def test_run_command_quotes_selected_test_path_with_space(self):
+        root = self.make_repo(
+            {"tests/test_selected file.py": "from app.core import VALUE\n"}
+        )
+        code, out, err = self.run_cli(["app/core.py"], root)
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertIn("tests/test_selected file.py", out)
+        self.assertIn('"tests/test_selected file.py"', out)
+
     def test_json_output(self):
         root = self.make_repo()
         code, out, err = self.run_cli(["--json", "app/cli.py"], root)

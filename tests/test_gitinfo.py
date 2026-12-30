@@ -65,6 +65,20 @@ class GitInfoTests(unittest.TestCase):
         changed = changed_files_from_git(root, base="main")
         self.assertEqual(changed, ["app.py", "notes.txt", "tests/test_app.py"])
 
+    def test_committed_paths_with_spaces_and_unicode_are_reported(self):
+        root = self.make_repo()
+        git(root, "checkout", "-q", "-b", "feature")
+        docs = root / "docs" / "guía de uso.md"
+        source = root / "src" / "café.py"
+        docs.parent.mkdir()
+        source.parent.mkdir()
+        docs.write_text("# guía\n", encoding="utf-8")
+        source.write_text("VALUE = 2\n", encoding="utf-8")
+        git(root, "add", "--", "docs/guía de uso.md", "src/café.py")
+        git(root, "commit", "-q", "-m", "add unusual paths")
+        changed = changed_files_from_git(root, base="main")
+        self.assertEqual(changed, ["docs/guía de uso.md", "src/café.py"])
+
     def test_default_base_is_discovered(self):
         root = self.make_repo()
         git(root, "checkout", "-q", "-b", "feature")
