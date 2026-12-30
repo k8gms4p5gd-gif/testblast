@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Sequence, Set
 
+from .js_importer import JS_EXTENSIONS, extract_js_imports, resolve_js_import
+
 from .importer import (
     build_module_index,
     extract_imports,
@@ -137,6 +139,10 @@ class _RepoIndex:
         self.python_files: List[Path] = [
             path for path in self.files if path.suffix == ".py"
         ]
+        self.js_files: Set[Path] = {
+            path for path in self.files
+            if path.suffix.lower() in JS_EXTENSIONS and not path.is_symlink()
+        }
         self.tests: List[str] = sorted(
             self.rel[path] for path in self.files if is_test_path(self.rel[path])
         )
@@ -150,7 +156,10 @@ class _RepoIndex:
             if current is None or len(name) < len(current):
                 self.module_names[path] = name
         self.imports: Dict[Path, Set[Path]] = {}
-        self.dependents: Dict[Path, Set[Path]] = {path: set() for path in self.python_files}
+        self.dependents: Dict[Path, Set[Path]] = {
+            path: set() for path in self.python_files
+        }
+        self.dependents.update({path: set() for path in self.js_files})
         for path in self.python_files:
             try:
                 source = path.read_text(encoding="utf-8")
@@ -162,6 +171,17 @@ class _RepoIndex:
                 target = module_index.get(candidate)
                 if target is not None and target != path:
                     resolved.add(target)
+            self.imports[path] = resolved
+            for target in resolved:
+                self.dependents[target].add(path)
+        for path in sorted(self.js_files):
+            try:
+                source = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            resolved = set()
+            for specifier in extract_js_imports(source):
+                resolved.update(resolve_js_import(path, specifier, self.js_files))
             self.imports[path] = resolved
             for target in resolved:
                 self.dependents[target].add(path)
@@ -247,9 +267,16 @@ def analyze(
             if not reached:
                 result.unmapped.append(rel)
             continue
-        # Any other file: match test file names by tokens.
-        stem_tokens = _name_tokens(Path(rel).stem)
+        # JS/TS files retain name matching as well as graph reachability.
         matched = False
+        if path in index.js_files:
+            reached = _tests_reached_by(index, path)
+            for test_path, test_reasons in reached.items():
+                for reason in test_reasons:
+                    add(index.rel[test_path], reason)
+            matched = bool(reached)
+        # Any non-Python file: match test file names by tokens.
+        stem_tokens = _name_tokens(Path(rel).stem)
         if stem_tokens:
             for test_rel in index.tests:
                 tokens = set(_name_tokens(Path(test_rel).name))

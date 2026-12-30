@@ -6,10 +6,10 @@
 
 **See which tests your change can break, before you run the whole suite.**
 
-`testblast` reads your git diff, follows the Python import graph from every
-changed file to the tests that use it, matches tests by name for other
-languages, and prints the short list of tests worth running plus a ready
-command. No cache. No coverage data. No previous run. No dependencies.
+`testblast` reads your git diff, follows static Python and JavaScript/TypeScript
+import graphs to the tests that use changed files, matches non-Python tests
+by name as well, and prints the short list of tests worth running plus a
+ready Python command. No cache. No coverage data. No previous run. No dependencies.
 
 ```console
 $ testblast testblast/importer.py LICENSE
@@ -17,21 +17,22 @@ Changed files: 2
   LICENSE
   testblast/importer.py
 
-Selected 3 of 4 tests:
+Selected 4 of 5 tests:
   tests/test_cli.py       imports testblast.cli -> testblast.graph -> testblast.importer (changed)
   tests/test_graph.py     imports testblast.graph -> testblast.importer (changed)
   tests/test_importer.py  imports testblast.importer (changed)
+  tests/test_js_graph.py  imports testblast.graph -> testblast.importer (changed)
 
 Ignored (docs or assets): LICENSE
 
 Not selected: tests/test_gitinfo.py
 
 Run:
-  python -m pytest tests/test_cli.py tests/test_graph.py tests/test_importer.py
+  python -m pytest tests/test_cli.py tests/test_graph.py tests/test_importer.py tests/test_js_graph.py
 ```
 
 That output is real: it is what `testblast` prints on its own repository.
-Changing `importer.py` selects the three test files that import it, directly
+Changing `importer.py` selects the four test files that import it, directly
 or through `graph.py` and `cli.py`, and skips the one that does not.
 
 ## Why
@@ -112,7 +113,13 @@ files.
 2. **A changed test file selects itself.** `tests/test_cli.py` is always in
    the list when it changed.
 
-3. **Other languages match by file name.** A changed `web/button.ts` selects
+3. **JavaScript and TypeScript also use a lightweight import graph.** Literal
+   relative imports, re-exports, `require()` and `import()` connect
+   `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs` and `.cjs` files. Extensionless
+   specifiers and directory indexes are resolved against existing files;
+   ambiguous candidates are kept conservatively. Chains are shown in the
+   same reasons as Python. Name matching is retained for non-Python files.
+   A changed `web/button.ts` selects
    `web/button.test.ts`, `pkg/server.go` selects `pkg/server_test.go`, and
    `src/User.java` selects `src/UserTest.java`, as long as the file looks like
    a test by name or lives in a `tests`, `test`, `__tests__`, `spec`, or
@@ -181,8 +188,15 @@ there are no tests or a path is outside the root.
   protects you when the changed file has no mapped test at all, but it cannot
   see a missing edge in a file that other tests do import. Keep a full test
   run on your main branch or nightly job.
-- Non-Python files only match tests by file name. There is no JavaScript,
-  TypeScript, Go, or Rust import graph yet.
+- The JavaScript/TypeScript graph is a lightweight static scanner, not a
+  parser or a bundler resolver. It skips bare packages, escaped specifiers,
+  template literals, path aliases and non-literal dynamic imports; syntax
+  such as regex literals, JSX text and nested templates can obscure edges.
+  It does not implement package exports or TypeScript path rewriting.
+  The same unmapped fallback and regular full-suite recommendation apply.
+  Use the selected paths or JSON with your JS/TS test runner; the built-in
+  run command remains pytest-only.
+- Other languages (including Go and Rust) match tests by file name only.
 - Coupling through subprocess calls, HTTP, databases, or shared data files is
   not tracked.
 - `testblast` selects test files, not individual test functions. pytest

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "testblast"
 version = "1.0.0"
-description = "See which tests your change can break. Static Python import graph, git diff, name matching for other languages. Zero dependencies, no cache, no coverage data."
+description = "See which tests your change can break. Static Python and JavaScript/TypeScript import graphs, git diff, name matching. Zero dependencies, no cache, no coverage data."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

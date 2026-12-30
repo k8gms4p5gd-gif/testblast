@@ -32,8 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog=PROG,
         description=(
-            "Select the tests your changes can break. Uses a static Python "
-            "import graph plus name matching for other languages. No cache, "
+            "Select the tests your changes can break. Uses static Python and "
+            "JavaScript/TypeScript import graphs plus name matching. No cache, "
             "no coverage data, no network."
         ),
         epilog=(
